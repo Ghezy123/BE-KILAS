@@ -81,7 +81,7 @@ const getReportsQuery = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(10),
     user_id: z.string().uuid().optional(),
-    username: z.string().trim().optional(),
+    username: z.string().trim().transform((v) => v.replace(/^@/, '').toLowerCase()).optional(),
     bookmarked: z.coerce.boolean().optional(),
   })
   .refine((d) => !d.from || !d.to || d.from <= d.to, {
@@ -92,4 +92,7 @@ module.exports = {
   createReport,
   updateReport,
   getReportsQuery,
+  mapQuery: z.object({
+    category: z.enum(['kondisi_kampus', 'informasi_penting']).optional(),
+  }),
 };

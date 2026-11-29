@@ -8,6 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "test": "node --test",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "db:migrate": "prisma migrate dev",

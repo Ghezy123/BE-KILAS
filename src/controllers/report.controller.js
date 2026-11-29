@@ -49,6 +49,14 @@ async function getReports(req, res, next) {
   }
 }
 
+async function getMapReports(req, res, next) {
+  try {
+    return ok(res, await reportService.getMapReports(req.validated.query));
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function toggleUpvote(req, res, next) {
   try {
     const result = await reportService.toggleUpvote(req.userId, req.params.id);
@@ -84,6 +92,7 @@ module.exports = {
   deleteReport,
   getReportById,
   getReports,
+  getMapReports,
   toggleUpvote,
   toggleBookmark,
   getUserBookmarks,

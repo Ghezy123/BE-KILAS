@@ -283,8 +283,8 @@ async function getReports(query, currentUserId = null) {
   }
 
   const orderBy = sort === 'terpopuler'
-    ? [{ upvoteCount: 'desc' }, { createdAt: 'desc' }]
-    : [{ createdAt: 'desc' }];
+    ? [{ upvoteCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
+    : [{ createdAt: 'desc' }, { id: 'desc' }];
 
   const skip = (page - 1) * limit;
 
@@ -308,6 +308,22 @@ async function getReports(query, currentUserId = null) {
   const hasMore = skip + reports.length < total;
 
   return { items, page, limit, total, has_more: hasMore };
+}
+
+/** Seluruh titik peta; tidak mengambil media atau data privat pengguna. */
+async function getMapReports({ category } = {}) {
+  const rows = await prisma.report.findMany({
+    where: category ? { category } : {},
+    select: { id: true, title: true, category: true, latitude: true, longitude: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    latitude: Number(r.latitude),
+    longitude: Number(r.longitude),
+  }));
 }
 
 /**
@@ -470,6 +486,7 @@ module.exports = {
   deleteReport,
   getReportById,
   getReports,
+  getMapReports,
   toggleUpvote,
   toggleBookmark,
   getUserBookmarks,

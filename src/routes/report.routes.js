@@ -23,6 +23,9 @@ function rejectMediaUpload(req, res, next) {
 // GET /api/reports - Feed laporan dengan filter, sortir, dan paginasi
 router.get('/', optionalAuth, validate({ query: schemas.getReportsQuery }), controller.getReports);
 
+// Data koordinat lengkap, terpisah dari paginasi/filter timeline.
+router.get('/map', validate({ query: schemas.mapQuery }), controller.getMapReports);
+
 // GET /api/reports/bookmarks - Koleksi laporan yang dibookmark oleh user (FR-A7)
 // Wajib sebelum /:id agar 'bookmarks' tidak dianggap sebagai parameter id
 router.get('/bookmarks', requireAuth, controller.getUserBookmarks);
