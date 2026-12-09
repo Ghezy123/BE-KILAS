@@ -4,11 +4,16 @@ const AppError = require('../utils/AppError');
 
 async function getNotifications(req, res, next) {
   try {
-    const notifications = await prisma.notification.findMany({
-      where: { userId: req.userId },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
+    const [notifications, unreadCount] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: req.userId },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      prisma.notification.count({
+        where: { userId: req.userId, isRead: false },
+      }),
+    ]);
 
     const mapped = notifications.map((n) => ({
       id: n.id,
@@ -20,7 +25,11 @@ async function getNotifications(req, res, next) {
       report_id: n.reportId,
     }));
 
-    return ok(res, mapped);
+    return ok(res, {
+      items: mapped,
+      unread_count: unreadCount,
+      unreadCount,
+    });
   } catch (error) {
     next(error);
   }

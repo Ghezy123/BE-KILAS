@@ -26,6 +26,8 @@ enum ActivityActionType {
   buat_laporan
   ubah_laporan
   hapus_laporan
+  upvote_laporan
+  bookmark_laporan
 }
 
 enum DevicePlatform {

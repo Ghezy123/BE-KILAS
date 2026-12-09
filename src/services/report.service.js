@@ -366,7 +366,7 @@ async function toggleUpvote(userId, reportId) {
     isUpvoted = false;
     newCount = Math.max(0, report.upvoteCount - 1);
   } else {
-    // Beri upvote
+    // Beri upvote & catat log aktivitas (FR-C5)
     const [, updatedReport] = await prisma.$transaction([
       prisma.upvote.create({
         data: { userId, reportId },
@@ -374,6 +374,14 @@ async function toggleUpvote(userId, reportId) {
       prisma.report.update({
         where: { id: reportId },
         data: { upvoteCount: { increment: 1 } },
+      }),
+      prisma.activityLog.create({
+        data: {
+          userId,
+          actionType: 'upvote_laporan',
+          reportId: report.id,
+          reportTitle: report.title,
+        },
       }),
     ]);
 
@@ -416,7 +424,7 @@ async function toggleUpvote(userId, reportId) {
 async function toggleBookmark(userId, reportId) {
   const report = await prisma.report.findUnique({
     where: { id: reportId },
-    select: { id: true },
+    select: { id: true, title: true },
   });
 
   if (!report) {
@@ -436,9 +444,19 @@ async function toggleBookmark(userId, reportId) {
     });
     isBookmarked = false;
   } else {
-    await prisma.bookmark.create({
-      data: { userId, reportId },
-    });
+    await prisma.$transaction([
+      prisma.bookmark.create({
+        data: { userId, reportId },
+      }),
+      prisma.activityLog.create({
+        data: {
+          userId,
+          actionType: 'bookmark_laporan',
+          reportId: report.id,
+          reportTitle: report.title,
+        },
+      }),
+    ]);
     isBookmarked = true;
   }
 
