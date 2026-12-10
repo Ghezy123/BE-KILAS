@@ -4,6 +4,7 @@ const prisma = require('../lib/prisma');
 const AppError = require('../utils/AppError');
 const { isInsideCampus } = require('../utils/campusBoundary');
 const { toReportResponse } = require('../utils/reportMapper');
+const { escapeLike } = require('../utils/searchTerm');
 const { REPORTS_DIR } = require('../middlewares/upload');
 
 // Milestone upvote yang memicu notifikasi (FR-A8 & Flutter isUpvoteMilestone)
@@ -274,7 +275,8 @@ async function getReports(query, currentUserId = null) {
   }
 
   if (q && q.trim()) {
-    const term = q.trim();
+    // FR-B3: kata kunci dicari apa adanya ("%" dan "_" bukan wildcard).
+    const term = escapeLike(q.trim());
     where.OR = [
       { title: { contains: term } },
       { description: { contains: term } },

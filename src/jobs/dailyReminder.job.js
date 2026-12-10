@@ -1,5 +1,6 @@
 const prisma = require('../lib/prisma');
 const env = require('../config/env');
+const { sendPushToUser } = require('../services/push.service');
 
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 15 * 60 * 1000; // cek tiap 15 menit
@@ -16,9 +17,23 @@ function getWibDateInfo(now = new Date()) {
   return { hour, dateKey, dayStartUtc, dayEndUtc };
 }
 
+const REMINDER_TITLE = 'Kampus hari ini aman-aman aja? 👀';
+const REMINDER_BODY =
+  'Kamu belum lapor apa-apa hari ini. Nemu fasilitas rusak atau info penting di sekitar UNAND? ' +
+  'Ayo Jepret & bagikan di KILAS!';
+
 /**
- * Mengirim notifikasi pengingat harian in-app (tanpa Firebase/FCM)
- * kepada pengguna dengan `pengingatAktif = true` yang belum melapor hari ini.
+ * FR-B7 / FR-18: Pengingat harian "Belum melapor hari ini".
+ *
+ * Untuk pengguna dengan `pengingatAktif = true` yang belum melapor hari ini:
+ * 1. menyimpan notifikasi ke Pusat Notifikasi (maks. 1 per pengguna per hari
+ *    lewat `dedupeKey`), lalu
+ * 2. mengirim push FCM ke perangkatnya, HANYA saat notifikasi baru dibuat.
+ *
+ * Job berjalan tiap 15 menit, jadi notifikasi yang sudah ada hari itu
+ * dilewati agar push tidak terkirim berulang (NFR-10).
+ *
+ * @returns {Promise<number>} jumlah notifikasi pengingat yang baru dibuat.
  */
 async function runDailyReminderCheck(now = new Date()) {
   const { hour, dateKey, dayStartUtc, dayEndUtc } = getWibDateInfo(now);
@@ -43,21 +58,30 @@ async function runDailyReminderCheck(now = new Date()) {
   for (const user of users) {
     const dedupeKey = `reminder_${user.id}_${dateKey}`;
     try {
-      await prisma.notification.upsert({
-        where: { dedupeKey },
-        update: {},
-        create: {
+      await prisma.notification.create({
+        data: {
           userId: user.id,
           type: 'pengingat_harian',
-          title: 'Belum melapor hari ini',
-          body: 'Ada kondisi kampus atau informasi penting di sekitar UNAND hari ini? Bagikan lewat KILAS.',
+          title: REMINDER_TITLE,
+          body: REMINDER_BODY,
           dedupeKey,
         },
       });
-      createdCount += 1;
     } catch (err) {
-      console.error('[DailyReminder] Gagal membuat notifikasi:', err.message);
+      // P2002: pengingat hari ini sudah pernah dibuat -> lewati tanpa push.
+      if (err.code !== 'P2002') {
+        console.error('[DailyReminder] Gagal membuat notifikasi:', err.message);
+      }
+      continue;
     }
+
+    createdCount += 1;
+    // Kegagalan push sudah ditangani di dalam sendPushToUser (tidak melempar).
+    await sendPushToUser(user.id, {
+      title: REMINDER_TITLE,
+      body: REMINDER_BODY,
+      data: { type: 'pengingat_harian' },
+    });
   }
   return createdCount;
 }

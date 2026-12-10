@@ -4,6 +4,7 @@ const { ok } = require('../utils/apiResponse');
 const { toPublicUrl } = require('../utils/publicUrl');
 const { toReportResponse } = require('../utils/reportMapper');
 const { toOwnUser } = require('../utils/userMapper');
+const { escapeLike } = require('../utils/searchTerm');
 
 /**
  * GET /api/users/search?q=
@@ -20,12 +21,14 @@ async function searchUsers(req, res, next) {
       return ok(res, []);
     }
 
+    // FR-B4: "_" dan "%" dicari sebagai karakter biasa, bukan wildcard LIKE.
+    const term = escapeLike(cleanQuery);
     const users = await prisma.user.findMany({
       where: {
         OR: [
-          { username: { contains: cleanQuery } },
-          { nama: { contains: cleanQuery } },
-          { jurusan: { contains: cleanQuery } },
+          { username: { contains: term } },
+          { nama: { contains: term } },
+          { jurusan: { contains: term } },
         ],
       },
       select: {

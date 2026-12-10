@@ -12,6 +12,12 @@ stub('../src/config/env', {
   ENABLE_CRON: false,
 });
 stub('../src/middlewares/upload', { REPORTS_DIR: path.resolve('uploads/reports') });
+stub('../src/services/push.service', {
+  sendPushToUser: async (targetUserId, payload) => {
+    state.pushes.push({ userId: targetUserId, ...payload });
+    return { sent: 1, failed: 0, removed: 0 };
+  },
+});
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const otherUserId = '22222222-2222-4222-8222-222222222222';
@@ -20,6 +26,7 @@ const state = {
   lastActivityQuery: null,
   createdActivities: [],
   createdNotifications: [],
+  pushes: [],
   updatedUserPrefs: null,
   deviceTokenUpsert: null,
   deviceTokenDeleted: null,
@@ -74,9 +81,21 @@ const prisma = {
       state.createdNotifications.push(create);
       return create;
     },
+    create: async ({ data }) => {
+      if (data.dedupeKey && state.createdNotifications.some((n) => n.dedupeKey === data.dedupeKey)) {
+        const err = new Error('Unique constraint failed on dedupe_key');
+        err.code = 'P2002';
+        throw err;
+      }
+      state.createdNotifications.push(data);
+      return data;
+    },
   },
   user: {
-    findMany: async () => [{ id: userId }],
+    findMany: async (args) => {
+      state.reminderQuery = args;
+      return [{ id: userId }];
+    },
     update: async ({ where, data }) => {
       state.updatedUserPrefs = { id: where.id, ...data };
       return {
@@ -313,6 +332,40 @@ test('FR-C1: Daily reminder job hanya membuat notifikasi setelah pukul 16:00 WIB
   assert.equal(after, 1);
   assert.equal(state.createdNotifications[0].type, 'pengingat_harian');
   assert.equal(state.createdNotifications[0].dedupeKey, `reminder_${userId}_2026-12-09`);
+});
+
+test('FR-B7: Pengingat harian mengirim push FCM sekali per hari meski job berjalan berulang', async () => {
+  state.createdNotifications = [];
+  state.pushes = [];
+
+  // Sebelum 16:00 WIB: tidak ada notifikasi maupun push.
+  await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T08:59:00Z'));
+  assert.equal(state.pushes.length, 0);
+
+  // 16:05 WIB: notifikasi dibuat dan push dikirim.
+  const first = await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T09:05:00Z'));
+  // Hanya pengguna dengan saklar pengingat aktif yang belum melapor hari itu (WIB).
+  assert.equal(state.reminderQuery.where.pengingatAktif, true);
+  const createdAt = state.reminderQuery.where.reports.none.createdAt;
+  assert.equal(createdAt.gte.toISOString(), '2026-12-09T17:00:00.000Z');
+  assert.equal(createdAt.lt.toISOString(), '2026-12-10T17:00:00.000Z');
+  assert.equal(first, 1);
+  assert.equal(state.pushes.length, 1);
+  assert.equal(state.pushes[0].userId, userId);
+  assert.equal(state.pushes[0].title, 'Kampus hari ini aman-aman aja? 👀');
+  assert.equal(state.pushes[0].body, state.createdNotifications[0].body);
+  assert.deepEqual(state.pushes[0].data, { type: 'pengingat_harian' });
+
+  // 16:20 WIB (siklus berikutnya): sudah ada -> tidak ada push ganda.
+  const second = await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T09:20:00Z'));
+  assert.equal(second, 0);
+  assert.equal(state.pushes.length, 1);
+  assert.equal(state.createdNotifications.length, 1);
+
+  // Hari berikutnya: pengingat baru dikirim lagi.
+  const nextDay = await dailyReminder.runDailyReminderCheck(new Date('2026-12-11T09:05:00Z'));
+  assert.equal(nextDay, 1);
+  assert.equal(state.pushes.length, 2);
 });
 
 test('FCM: POST & DELETE /api/users/me/devices mendaftarkan dan menghapus token perangkat', async () => {
