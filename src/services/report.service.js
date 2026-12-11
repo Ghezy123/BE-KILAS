@@ -5,11 +5,21 @@ const AppError = require('../utils/AppError');
 const { isInsideCampus } = require('../utils/campusBoundary');
 const { toReportResponse } = require('../utils/reportMapper');
 const { escapeLike } = require('../utils/searchTerm');
+const { sendPushToUser } = require('./push.service');
 const { REPORTS_DIR } = require('../middlewares/upload');
 
-// Milestone upvote yang memicu notifikasi (FR-A8 & Flutter isUpvoteMilestone)
+// Milestone upvote yang memicu notifikasi (FR-A8 & Flutter isUpvoteMilestone):
+// 25, 50, 100, lalu setiap kelipatan 100 (200, 300, ...).
 function isMilestone(count) {
-  return count === 5 || count === 10 || count === 25 || (count >= 50 && count % 50 === 0);
+  return count === 25 || count === 50 || (count >= 100 && count % 100 === 0);
+}
+
+/** Teks notifikasi milestone upvote (Pusat Notifikasi & push FCM). */
+function buildMilestoneMessage(reportTitle, count) {
+  return {
+    title: `Laporanmu tembus ${count} upvote!`,
+    body: `Laporan "${reportTitle}" sudah dapat ${count} upvote dari warga kampus. Yuk, cek laporannya!`,
+  };
 }
 
 // Hapus file fisik dari disk jika merupakan file lokal di folder reports
@@ -390,27 +400,10 @@ async function toggleUpvote(userId, reportId) {
     isUpvoted = true;
     newCount = updatedReport.upvoteCount;
 
-    // FR-A8: Notifikasi Milestone Upvote (5, 10, 25, dan kelipatan 50)
-    // Hanya dikirim jika pelapor adalah orang lain (bukan upvote diri sendiri)
+    // FR-A8: Notifikasi Milestone Upvote (25, 50, 100, lalu kelipatan 100).
+    // Hanya dikirim jika pelapor adalah orang lain (bukan upvote diri sendiri).
     if (isMilestone(newCount) && report.userId !== userId) {
-      const dedupeKey = `upvote_${report.id}_${newCount}`;
-      try {
-        await prisma.notification.upsert({
-          where: { dedupeKey },
-          update: {},
-          create: {
-            userId: report.userId,
-            type: 'upvote_milestone',
-            title: 'Laporan Mencapai Milestone Upvote!',
-            body: `Laporan "${report.title}" telah mendapat ${newCount} upvote dari warga kampus.`,
-            reportId: report.id,
-            dedupeKey,
-          },
-        });
-      } catch (err) {
-        // Jangan gagalkan vote jika notifikasi gagal
-        console.error('[Notification Error]', err);
-      }
+      await notifyUpvoteMilestone(report, newCount);
     }
   }
 
@@ -418,6 +411,41 @@ async function toggleUpvote(userId, reportId) {
     is_upvoted: isUpvoted,
     upvote_count: newCount,
   };
+}
+
+/**
+ * FR-A8: menyimpan notifikasi milestone ke Pusat Notifikasi lalu mengirim push
+ * FCM ke perangkat pelapor. `dedupeKey` menjamin satu notifikasi per laporan
+ * per milestone; bila sudah ada (P2002, mis. upvote ditarik lalu diberi lagi),
+ * push tidak dikirim ulang. Kegagalan di sini tidak menggagalkan upvote.
+ */
+async function notifyUpvoteMilestone(report, count) {
+  const { title, body } = buildMilestoneMessage(report.title, count);
+  try {
+    await prisma.notification.create({
+      data: {
+        userId: report.userId,
+        type: 'upvote_milestone',
+        title,
+        body,
+        reportId: report.id,
+        dedupeKey: `upvote_${report.id}_${count}`,
+      },
+    });
+  } catch (err) {
+    if (err.code !== 'P2002') {
+      console.error('[Notification Error]', err);
+    }
+    return;
+  }
+
+  // Tidak ditunggu agar respons upvote tidak tertahan oleh FCM;
+  // sendPushToUser sudah menangani error-nya sendiri (tidak melempar).
+  void sendPushToUser(report.userId, {
+    title,
+    body,
+    data: { type: 'upvote_milestone', reportId: report.id },
+  });
 }
 
 /**
@@ -501,6 +529,8 @@ async function getUserBookmarks(userId, page = 1, limit = 20) {
 }
 
 module.exports = {
+  isMilestone,
+  buildMilestoneMessage,
   createReport,
   updateReport,
   deleteReport,

@@ -23,6 +23,10 @@ const schema = z.object({
   APP_TIMEZONE: z.string().default('Asia/Jakarta'),
 
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().default('./firebase-service-account.json'),
+
+  // Menu Testing di aplikasi (uji notifikasi tanpa menunggu syaratnya terpenuhi).
+  // Biarkan false di server yang dipakai pengguna sungguhan.
+  ENABLE_TEST_NOTIFICATIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
 });
 
 const parsed = schema.safeParse(process.env);

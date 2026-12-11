@@ -103,6 +103,8 @@ function startDailyReminderJob() {
 }
 
 module.exports = {
+  REMINDER_TITLE,
+  REMINDER_BODY,
   runDailyReminderCheck,
   startDailyReminderJob,
   getWibDateInfo,

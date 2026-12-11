@@ -124,13 +124,13 @@ const prisma = {
   report: {
     findUnique: async ({ where }) => ({
       id: where.id,
-      userId: otherUserId,
+      userId: state.reportOwnerId ?? otherUserId,
       title: 'AC Ruang C204 Mati',
-      upvoteCount: 4,
+      upvoteCount: state.reportUpvoteCount ?? 4,
     }),
-    update: async ({ data }) => ({
-      id: 'rep-1',
-      upvoteCount: data.upvoteCount.increment ? 5 : 4,
+    update: async ({ where, data }) => ({
+      id: where.id,
+      upvoteCount: (state.reportUpvoteCount ?? 4) + (data.upvoteCount.increment ? 1 : 0),
     }),
   },
   upvote: {
@@ -366,6 +366,67 @@ test('FR-B7: Pengingat harian mengirim push FCM sekali per hari meski job berjal
   const nextDay = await dailyReminder.runDailyReminderCheck(new Date('2026-12-11T09:05:00Z'));
   assert.equal(nextDay, 1);
   assert.equal(state.pushes.length, 2);
+});
+
+test('FR-A8: Milestone upvote hanya 25, 50, 100, lalu kelipatan 100', () => {
+  const milestones = [];
+  for (let n = 1; n <= 500; n += 1) if (reports.isMilestone(n)) milestones.push(n);
+  assert.deepEqual(milestones, [25, 50, 100, 200, 300, 400, 500]);
+});
+
+test('FR-A8: Milestone upvote menyimpan notifikasi dan mengirim push FCM sekali ke pelapor', async () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  state.createdNotifications = [];
+  state.pushes = [];
+  state.upvotes = new Set();
+
+  try {
+    // Upvote ke-5 (bukan milestone lagi): tidak ada notifikasi.
+    state.reportUpvoteCount = 4;
+    await reports.toggleUpvote(userId, 'rep-ms');
+    await flush();
+    assert.equal(state.createdNotifications.length, 0);
+    assert.equal(state.pushes.length, 0);
+    await reports.toggleUpvote(userId, 'rep-ms'); // tarik lagi
+
+    // Upvote ke-25 oleh orang lain: notifikasi + push ke pemilik laporan.
+    state.reportUpvoteCount = 24;
+    const res = await reports.toggleUpvote(userId, 'rep-ms');
+    await flush();
+    assert.equal(res.upvote_count, 25);
+    assert.equal(state.createdNotifications.length, 1);
+    const notif = state.createdNotifications[0];
+    assert.equal(notif.userId, otherUserId);
+    assert.equal(notif.type, 'upvote_milestone');
+    assert.equal(notif.reportId, 'rep-ms');
+    assert.equal(notif.dedupeKey, 'upvote_rep-ms_25');
+    assert.equal(notif.title, 'Laporanmu tembus 25 upvote!');
+    assert.equal(state.pushes.length, 1);
+    assert.equal(state.pushes[0].userId, otherUserId);
+    assert.equal(state.pushes[0].title, notif.title);
+    assert.equal(state.pushes[0].body, notif.body);
+    assert.deepEqual(state.pushes[0].data, { type: 'upvote_milestone', reportId: 'rep-ms' });
+
+    // Ditarik lalu diberi lagi di angka 25: tidak ada notifikasi/push ganda.
+    await reports.toggleUpvote(userId, 'rep-ms');
+    await reports.toggleUpvote(userId, 'rep-ms');
+    await flush();
+    assert.equal(state.createdNotifications.length, 1);
+    assert.equal(state.pushes.length, 1);
+
+    // Upvote dari pelapor sendiri tidak memicu notifikasi.
+    state.upvotes = new Set();
+    state.reportOwnerId = userId;
+    state.reportUpvoteCount = 49;
+    await reports.toggleUpvote(userId, 'rep-own');
+    await flush();
+    assert.equal(state.createdNotifications.length, 1);
+    assert.equal(state.pushes.length, 1);
+  } finally {
+    state.reportUpvoteCount = undefined;
+    state.reportOwnerId = undefined;
+    state.upvotes = new Set();
+  }
 });
 
 test('FCM: POST & DELETE /api/users/me/devices mendaftarkan dan menghapus token perangkat', async () => {
