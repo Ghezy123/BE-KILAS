@@ -1,17 +1,13 @@
 const prisma = require('../lib/prisma');
 const env = require('../config/env');
 const { sendPushToUser } = require('../services/push.service');
+const { WIB_OFFSET_MS, toWibParts } = require('../utils/wib');
 
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const CHECK_INTERVAL_MS = 15 * 60 * 1000; // cek tiap 15 menit
 
 function getWibDateInfo(now = new Date()) {
-  const wib = new Date(now.getTime() + WIB_OFFSET_MS);
-  const year = wib.getUTCFullYear();
-  const month = wib.getUTCMonth();
-  const day = wib.getUTCDate();
-  const hour = wib.getUTCHours();
-  const dateKey = `${String(year).padStart(4, '0')}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const { year, month, day, dateKey } = toWibParts(now);
+  const hour = new Date(now.getTime() + WIB_OFFSET_MS).getUTCHours();
   const dayStartUtc = new Date(Date.UTC(year, month, day) - WIB_OFFSET_MS);
   const dayEndUtc = new Date(dayStartUtc.getTime() + 86400000);
   return { hour, dateKey, dayStartUtc, dayEndUtc };
