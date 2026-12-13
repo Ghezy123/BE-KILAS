@@ -366,6 +366,11 @@ test('FR-B7: Pengingat harian mengirim push FCM sekali per hari meski job berjal
   const nextDay = await dailyReminder.runDailyReminderCheck(new Date('2026-12-11T09:05:00Z'));
   assert.equal(nextDay, 1);
   assert.equal(state.pushes.length, 2);
+
+  // parseReminderSchedule mendukung REMINDER_CRON custom dan fallback aman ke 16:00.
+  assert.deepEqual(dailyReminder.parseReminderSchedule('30 18 * * *'), { hour: 18, minute: 30 });
+  assert.deepEqual(dailyReminder.parseReminderSchedule(undefined), { hour: 16, minute: 0 });
+  assert.deepEqual(dailyReminder.parseReminderSchedule('invalid cron'), { hour: 16, minute: 0 });
 });
 
 test('FR-A8: Milestone upvote hanya 25, 50, 100, lalu kelipatan 100', () => {
