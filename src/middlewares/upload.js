@@ -62,6 +62,50 @@ function fileFilter(req, file, cb) {
   cb(null, true);
 }
 
+const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+
+const avatarStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, AVATARS_DIR);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    const randomHex = crypto.randomBytes(8).toString('hex');
+    const timestamp = Date.now();
+    cb(null, `${timestamp}-${randomHex}${ext}`);
+  },
+});
+
+function avatarFileFilter(req, file, cb) {
+  if (file.mimetype.toLowerCase() === 'application/octet-stream') {
+    const guessed = MIME_BY_EXTENSION[path.extname(file.originalname).toLowerCase()];
+    if (guessed) file.mimetype = guessed;
+  }
+  if (!ALLOWED_AVATAR_MIME_TYPES.has(file.mimetype.toLowerCase())) {
+    return cb(
+      AppError.mediaInvalid(
+        'Format foto profil tidak didukung. Gunakan JPG, PNG, atau WEBP',
+      ),
+    );
+  }
+  cb(null, true);
+}
+
+// Multer instance untuk foto profil (1 file gambar, maksimal 5MB)
+const uploadAvatar = multer({
+  storage: avatarStorage,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB
+    files: 1,
+  },
+  fileFilter: avatarFileFilter,
+}).single('foto_profil');
+
 // Multer instance untuk media laporan (maksimal 5 file, batas file tunggal 25MB)
 const uploadReportMedia = multer({
   storage: reportStorage,
@@ -74,6 +118,7 @@ const uploadReportMedia = multer({
 
 module.exports = {
   uploadReportMedia,
+  uploadAvatar,
   REPORTS_DIR,
   AVATARS_DIR,
 };
