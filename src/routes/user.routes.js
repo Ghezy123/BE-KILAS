@@ -1,8 +1,13 @@
 const { Router } = require('express');
 const controller = require('../controllers/user.controller');
 const { requireAuth } = require('../middlewares/auth');
+const { uploadAvatar } = require('../middlewares/upload');
 
 const router = Router();
+
+// PATCH/PUT /api/users/me (Perbarui profil & foto profil pengguna yang sedang login)
+router.patch('/me', requireAuth, uploadAvatar, controller.updateMyProfile);
+router.put('/me', requireAuth, uploadAvatar, controller.updateMyProfile);
 
 // GET /api/users/me/activities (Riwayat aktivitas user yang sedang login, dukung filter type & tanggal)
 router.get('/me/activities', requireAuth, controller.getMyActivities);

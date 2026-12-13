@@ -1,7 +1,10 @@
+const path = require('node:path');
+const fs = require('node:fs').promises;
 const prisma = require('../lib/prisma');
 const AppError = require('../utils/AppError');
 const { ok } = require('../utils/apiResponse');
 const { toOwnUser } = require('../utils/userMapper');
+const { AVATARS_DIR } = require('../middlewares/upload');
 const userService = require('../services/user.service');
 const statsService = require('../services/stats.service');
 
@@ -295,6 +298,119 @@ async function getMyStats(req, res, next) {
   }
 }
 
+/**
+ * PATCH/PUT /api/users/me
+ * Memperbarui data profil pengguna yang sedang login (nama, username, bio,
+ * fakultas, jurusan, dan/atau foto_profil via multipart).
+ */
+async function updateMyProfile(req, res, next) {
+  const uploadedFile = req.file;
+  const cleanupUpload = async () => {
+    if (!uploadedFile?.filename) return;
+    try {
+      await fs.unlink(path.join(AVATARS_DIR, uploadedFile.filename));
+    } catch {
+      // Abaikan jika file sudah tidak ada
+    }
+  };
+
+  try {
+    const body = req.body || {};
+    const updateData = {};
+
+    if (body.nama !== undefined) {
+      const nama = String(body.nama).trim();
+      if (!nama) {
+        throw AppError.validation(null, 'Nama tidak boleh kosong');
+      }
+      if (nama.length > 100) {
+        throw AppError.validation(null, 'Nama maksimal 100 karakter');
+      }
+      updateData.nama = nama;
+    }
+
+    if (body.username !== undefined) {
+      const cleanUsername = userService.stripAt(String(body.username)).toLowerCase();
+      if (!/^[a-z0-9_.]{3,30}$/.test(cleanUsername)) {
+        throw AppError.validation(
+          null,
+          'Username harus 3–30 karakter (huruf, angka, titik, atau garis bawah)',
+        );
+      }
+      const existing = await prisma.user.findFirst({
+        where: {
+          username: cleanUsername,
+          NOT: { id: req.userId },
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        throw AppError.duplicate('Username sudah digunakan oleh pengguna lain');
+      }
+      updateData.username = cleanUsername;
+    }
+
+    if (body.bio !== undefined) {
+      const bio = String(body.bio).trim();
+      if (bio.length > 300) {
+        throw AppError.validation(null, 'Bio maksimal 300 karakter');
+      }
+      updateData.bio = bio || null;
+    }
+
+    if (body.fakultas !== undefined) {
+      const fakultas = String(body.fakultas).trim();
+      if (fakultas.length > 100) {
+        throw AppError.validation(null, 'Nama fakultas maksimal 100 karakter');
+      }
+      updateData.fakultas = fakultas || null;
+    }
+
+    if (body.jurusan !== undefined) {
+      const jurusan = String(body.jurusan).trim();
+      if (jurusan.length > 100) {
+        throw AppError.validation(null, 'Nama jurusan maksimal 100 karakter');
+      }
+      updateData.jurusan = jurusan || null;
+    }
+
+    let oldAvatarPath = null;
+    if (uploadedFile?.filename) {
+      const current = await prisma.user.findUnique({
+        where: { id: req.userId },
+        select: { fotoProfil: true },
+      });
+      oldAvatarPath = current?.fotoProfil || null;
+      updateData.fotoProfil = `avatars/${uploadedFile.filename}`;
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      const current = await prisma.user.findUnique({ where: { id: req.userId } });
+      if (!current) throw AppError.notFound('Pengguna tidak ditemukan');
+      return ok(res, toOwnUser(current));
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: req.userId },
+      data: updateData,
+    });
+
+    // Hapus file avatar lama jika user mengunggah avatar baru
+    if (uploadedFile?.filename && oldAvatarPath && !/^https?:\/\//i.test(oldAvatarPath)) {
+      try {
+        await fs.unlink(path.join(AVATARS_DIR, path.basename(oldAvatarPath)));
+      } catch {
+        // Abaikan jika file lama sudah tidak ada
+      }
+    }
+
+    return ok(res, toOwnUser(updated));
+  } catch (error) {
+    await cleanupUpload();
+    next(error);
+  }
+}
+
 module.exports = {
   searchUsers,
   getUserByUsername,
@@ -305,5 +421,6 @@ module.exports = {
   registerDeviceToken,
   unregisterDeviceToken,
   getMyStats,
+  updateMyProfile,
 };
 
