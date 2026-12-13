@@ -1,12 +1,10 @@
-const path = require('node:path');
-const fs = require('node:fs').promises;
 const prisma = require('../lib/prisma');
 const AppError = require('../utils/AppError');
 const { ok } = require('../utils/apiResponse');
 const { toOwnUser } = require('../utils/userMapper');
-const { AVATARS_DIR } = require('../middlewares/upload');
 const userService = require('../services/user.service');
 const statsService = require('../services/stats.service');
+const { storeAvatar, removeAvatar, discardAvatar } = require('../services/storage.service');
 
 /**
  * GET /api/users/search?q=
@@ -305,14 +303,7 @@ async function getMyStats(req, res, next) {
  */
 async function updateMyProfile(req, res, next) {
   const uploadedFile = req.file;
-  const cleanupUpload = async () => {
-    if (!uploadedFile?.filename) return;
-    try {
-      await fs.unlink(path.join(AVATARS_DIR, uploadedFile.filename));
-    } catch {
-      // Abaikan jika file sudah tidak ada
-    }
-  };
+  let newAvatarPath = null;
 
   try {
     const body = req.body || {};
@@ -381,7 +372,8 @@ async function updateMyProfile(req, res, next) {
         select: { fotoProfil: true },
       });
       oldAvatarPath = current?.fotoProfil || null;
-      updateData.fotoProfil = `avatars/${uploadedFile.filename}`;
+      newAvatarPath = await storeAvatar(uploadedFile);
+      updateData.fotoProfil = newAvatarPath;
     }
 
     if (Object.keys(updateData).length === 0) {
@@ -396,17 +388,13 @@ async function updateMyProfile(req, res, next) {
     });
 
     // Hapus file avatar lama jika user mengunggah avatar baru
-    if (uploadedFile?.filename && oldAvatarPath && !/^https?:\/\//i.test(oldAvatarPath)) {
-      try {
-        await fs.unlink(path.join(AVATARS_DIR, path.basename(oldAvatarPath)));
-      } catch {
-        // Abaikan jika file lama sudah tidak ada
-      }
-    }
+    if (newAvatarPath) await removeAvatar(oldAvatarPath);
 
     return ok(res, toOwnUser(updated));
   } catch (error) {
-    await cleanupUpload();
+    // Profil batal tersimpan: jangan tinggalkan file tanpa pemilik.
+    await discardAvatar(uploadedFile);
+    await removeAvatar(newAvatarPath);
     next(error);
   }
 }

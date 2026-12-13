@@ -15,7 +15,7 @@ const calls = { uploaded: [], destroyed: [] };
 let failOn = null;
 
 stub('../src/config/env', env);
-stub('../src/middlewares/upload', { REPORTS_DIR: dir });
+stub('../src/middlewares/upload', { REPORTS_DIR: dir, AVATARS_DIR: dir });
 stub('cloudinary', {
   v2: {
     config: () => ({ cloud_name: 'demo' }),
@@ -74,6 +74,18 @@ test('Storage: satu file gagal -> 502 dan file yang sudah terunggah dihapus', as
   );
   assert.deepEqual(calls.destroyed, [['kilas/reports/c', 'image']]);
   assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('Storage: foto profil masuk folder avatars dan tidak bisa menghapus media laporan', async () => {
+  calls.destroyed.length = 0;
+  const url = await storage.storeAvatar(makeFile('muka.png', 'image/png'));
+  assert.equal(url, 'https://res.cloudinary.com/demo/image/upload/v1/kilas/avatars/muka.png');
+  await storage.removeAvatar('https://res.cloudinary.com/demo/image/upload/v1/kilas/reports/a.jpg');
+  await storage.removeAvatar('https://images.unsplash.com/photo-1.jpg');
+  await storage.removeAvatar(null);
+  assert.deepEqual(calls.destroyed, []);
+  await storage.removeAvatar(url);
+  assert.deepEqual(calls.destroyed, [['kilas/avatars/muka', 'image']]);
 });
 
 test('Storage: URL luar atau akun Cloudinary lain tidak pernah dihapus', async () => {

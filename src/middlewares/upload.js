@@ -74,7 +74,9 @@ const avatarStorage = multer.diskStorage({
     cb(null, AVATARS_DIR);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.jpg';
+    // Ekstensi dari klien tidak dipercaya (mis. .html): file ini disajikan publik.
+    const original = path.extname(file.originalname).toLowerCase();
+    const ext = ['.jpg', '.jpeg', '.png', '.webp'].includes(original) ? original : '.jpg';
     const randomHex = crypto.randomBytes(8).toString('hex');
     const timestamp = Date.now();
     cb(null, `${timestamp}-${randomHex}${ext}`);
