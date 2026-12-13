@@ -24,6 +24,12 @@ const schema = z.object({
 
   FIREBASE_SERVICE_ACCOUNT_PATH: z.string().default('./firebase-service-account.json'),
 
+  // Kosong = file upload disimpan di folder uploads/ (lokal).
+  CLOUDINARY_URL: z
+    .string()
+    .regex(/^(cloudinary:\/\/[^:@/\s<>]+:[^:@/\s<>]+@[\w-]+)?$/, 'Format: cloudinary://API_KEY:API_SECRET@CLOUD_NAME')
+    .default(''),
+
   // Menu Testing di aplikasi (uji notifikasi tanpa menunggu syaratnya terpenuhi).
   // Biarkan false di server yang dipakai pengguna sungguhan.
   ENABLE_TEST_NOTIFICATIONS: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

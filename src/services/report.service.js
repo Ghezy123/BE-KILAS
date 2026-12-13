@@ -1,12 +1,10 @@
-const path = require('node:path');
-const fs = require('node:fs').promises;
 const prisma = require('../lib/prisma');
 const AppError = require('../utils/AppError');
 const { isInsideCampus } = require('../utils/campusBoundary');
 const { toReportResponse } = require('../utils/reportMapper');
 const { escapeLike } = require('../utils/searchTerm');
 const { sendPushToUser } = require('./push.service');
-const { REPORTS_DIR } = require('../middlewares/upload');
+const { storeReportMedia, removeReportMedia, discardUploads } = require('./storage.service');
 
 // Milestone upvote yang memicu notifikasi (FR-A8 & Flutter isUpvoteMilestone):
 // 25, 50, 100, lalu setiap kelipatan 100 (200, 300, ...).
@@ -20,18 +18,6 @@ function buildMilestoneMessage(reportTitle, count) {
     title: `Laporanmu tembus ${count} upvote!`,
     body: `Laporan "${reportTitle}" sudah dapat ${count} upvote dari warga kampus. Yuk, cek laporannya!`,
   };
-}
-
-// Hapus file fisik dari disk jika merupakan file lokal di folder reports
-async function removeLocalFile(mediaUrl) {
-  if (!mediaUrl || /^https?:\/\//i.test(mediaUrl)) return;
-  try {
-    const filename = path.basename(mediaUrl);
-    const filePath = path.join(REPORTS_DIR, filename);
-    await fs.unlink(filePath);
-  } catch {
-    // Abaikan jika file tidak ditemukan
-  }
 }
 
 // Validasi berkas media (maksimal 5, maksimal 1 video, foto <= 5MB, video <= 25MB)
@@ -67,7 +53,7 @@ async function createReport(userId, data, files = []) {
   const inside = isInsideCampus(data.latitude, data.longitude);
   if (!inside) {
     // Bersihkan file yang sempat terupload jika lokasi ditolak
-    await Promise.all((files || []).map((f) => removeLocalFile(f.filename)));
+    await discardUploads(files);
     throw AppError.outsideCampus('Lokasi laporan berada di luar batas wilayah kampus UNAND');
   }
 
@@ -75,11 +61,14 @@ async function createReport(userId, data, files = []) {
   try {
     validateMediaFiles(files);
   } catch (err) {
-    await Promise.all((files || []).map((f) => removeLocalFile(f.filename)));
+    await discardUploads(files);
     throw err;
   }
 
-  // 3. Simpan ke database via transaksi
+  // 3. Simpan file secara permanen (Cloudinary, atau folder uploads/ saat lokal)
+  const mediaUrls = await storeReportMedia(files);
+
+  // 4. Simpan ke database via transaksi
   const created = await prisma.$transaction(async (tx) => {
     const report = await tx.report.create({
       data: {
@@ -95,7 +84,7 @@ async function createReport(userId, data, files = []) {
 
     const mediaRecords = files.map((file, idx) => ({
       reportId: report.id,
-      mediaUrl: `reports/${file.filename}`,
+      mediaUrl: mediaUrls[idx],
       mediaType: file.mimetype.toLowerCase().startsWith('video/') ? 'video' : 'image',
       sortOrder: idx,
     }));
@@ -123,6 +112,10 @@ async function createReport(userId, data, files = []) {
         bookmarks: { where: { userId } },
       },
     });
+  }).catch(async (err) => {
+    // Laporan batal tersimpan: jangan tinggalkan file tanpa pemilik.
+    await Promise.all(mediaUrls.map(removeReportMedia));
+    throw err;
   });
 
   return toReportResponse(created, userId);
@@ -226,8 +219,8 @@ async function deleteReport(userId, reportId) {
     });
   });
 
-  // Hapus semua file media laporan dari penyimpanan lokal
-  await Promise.all((report.media || []).map((m) => removeLocalFile(m.mediaUrl)));
+  // Hapus semua file media laporan dari penyimpanan
+  await Promise.all((report.media || []).map((m) => removeReportMedia(m.mediaUrl)));
 
   return { message: 'Laporan berhasil dihapus' };
 }
