@@ -36,6 +36,9 @@ app.use('/api/reports', require('./routes/report.routes'));
 app.use('/api/notifications', require('./routes/notification.routes'));
 app.use('/api/testing', require('./routes/testing.routes'));
 
+// Halaman web tautan laporan (/p/<id>) & verifikasi Android App Links
+app.use(require('./routes/share.routes'));
+
 app.use(notFoundHandler);
 app.use(errorHandler);
 
