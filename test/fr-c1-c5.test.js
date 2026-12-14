@@ -323,11 +323,10 @@ test('FR-C5: GET /api/users/me/activities mendukung filter type & tanggal dan ha
 
 test('FR-C1: Daily reminder job hanya membuat notifikasi setelah pukul 16:00 WIB', async () => {
   state.createdNotifications = [];
-  // 10:00 WIB = 03:00 UTC -> belum waktunya
+
   const before = await dailyReminder.runDailyReminderCheck(new Date('2026-12-09T03:00:00Z'));
   assert.equal(before, 0);
 
-  // 16:05 WIB = 09:05 UTC -> kirim pengingat
   const after = await dailyReminder.runDailyReminderCheck(new Date('2026-12-09T09:05:00Z'));
   assert.equal(after, 1);
   assert.equal(state.createdNotifications[0].type, 'pengingat_harian');
@@ -338,13 +337,11 @@ test('FR-B7: Pengingat harian mengirim push FCM sekali per hari meski job berjal
   state.createdNotifications = [];
   state.pushes = [];
 
-  // Sebelum 16:00 WIB: tidak ada notifikasi maupun push.
   await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T08:59:00Z'));
   assert.equal(state.pushes.length, 0);
 
-  // 16:05 WIB: notifikasi dibuat dan push dikirim.
   const first = await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T09:05:00Z'));
-  // Hanya pengguna dengan saklar pengingat aktif yang belum melapor hari itu (WIB).
+
   assert.equal(state.reminderQuery.where.pengingatAktif, true);
   const createdAt = state.reminderQuery.where.reports.none.createdAt;
   assert.equal(createdAt.gte.toISOString(), '2026-12-09T17:00:00.000Z');
@@ -356,18 +353,15 @@ test('FR-B7: Pengingat harian mengirim push FCM sekali per hari meski job berjal
   assert.equal(state.pushes[0].body, state.createdNotifications[0].body);
   assert.deepEqual(state.pushes[0].data, { type: 'pengingat_harian' });
 
-  // 16:20 WIB (siklus berikutnya): sudah ada -> tidak ada push ganda.
   const second = await dailyReminder.runDailyReminderCheck(new Date('2026-12-10T09:20:00Z'));
   assert.equal(second, 0);
   assert.equal(state.pushes.length, 1);
   assert.equal(state.createdNotifications.length, 1);
 
-  // Hari berikutnya: pengingat baru dikirim lagi.
   const nextDay = await dailyReminder.runDailyReminderCheck(new Date('2026-12-11T09:05:00Z'));
   assert.equal(nextDay, 1);
   assert.equal(state.pushes.length, 2);
 
-  // parseReminderSchedule mendukung REMINDER_CRON custom dan fallback aman ke 16:00.
   assert.deepEqual(dailyReminder.parseReminderSchedule('30 18 * * *'), { hour: 18, minute: 30 });
   assert.deepEqual(dailyReminder.parseReminderSchedule(undefined), { hour: 16, minute: 0 });
   assert.deepEqual(dailyReminder.parseReminderSchedule('invalid cron'), { hour: 16, minute: 0 });
@@ -386,15 +380,14 @@ test('FR-A8: Milestone upvote menyimpan notifikasi dan mengirim push FCM sekali 
   state.upvotes = new Set();
 
   try {
-    // Upvote ke-5 (bukan milestone lagi): tidak ada notifikasi.
+
     state.reportUpvoteCount = 4;
     await reports.toggleUpvote(userId, 'rep-ms');
     await flush();
     assert.equal(state.createdNotifications.length, 0);
     assert.equal(state.pushes.length, 0);
-    await reports.toggleUpvote(userId, 'rep-ms'); // tarik lagi
+    await reports.toggleUpvote(userId, 'rep-ms');
 
-    // Upvote ke-25 oleh orang lain: notifikasi + push ke pemilik laporan.
     state.reportUpvoteCount = 24;
     const res = await reports.toggleUpvote(userId, 'rep-ms');
     await flush();
@@ -412,14 +405,12 @@ test('FR-A8: Milestone upvote menyimpan notifikasi dan mengirim push FCM sekali 
     assert.equal(state.pushes[0].body, notif.body);
     assert.deepEqual(state.pushes[0].data, { type: 'upvote_milestone', reportId: 'rep-ms' });
 
-    // Ditarik lalu diberi lagi di angka 25: tidak ada notifikasi/push ganda.
     await reports.toggleUpvote(userId, 'rep-ms');
     await reports.toggleUpvote(userId, 'rep-ms');
     await flush();
     assert.equal(state.createdNotifications.length, 1);
     assert.equal(state.pushes.length, 1);
 
-    // Upvote dari pelapor sendiri tidak memicu notifikasi.
     state.upvotes = new Set();
     state.reportOwnerId = userId;
     state.reportUpvoteCount = 49;
@@ -450,4 +441,3 @@ test('FCM: POST & DELETE /api/users/me/devices mendaftarkan dan menghapus token 
   assert.equal(delRes.status, 200);
   assert.equal(state.deviceTokenDeleted.fcmToken, 'fid-token-123');
 });
-

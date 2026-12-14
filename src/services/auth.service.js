@@ -6,8 +6,6 @@ const { toOwnUser } = require('../utils/userMapper');
 
 const BCRYPT_COST = 10;
 
-// Hash palsu untuk menyamakan waktu respons saat email tidak terdaftar,
-// supaya penyerang tidak bisa menebak email mana yang terdaftar dari lamanya respons.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', BCRYPT_COST);
 
 function session(user) {
@@ -15,7 +13,7 @@ function session(user) {
 }
 
 async function register({ email, username, nama, password }) {
-  // Cek dulu agar pesan jelas; unique constraint DB tetap jadi pengaman terakhir (P2002 -> 409).
+
   const existing = await prisma.user.findFirst({
     where: { OR: [{ email }, { username }] },
     select: { email: true },
@@ -43,10 +41,9 @@ async function login({ email, password }) {
   return session(user);
 }
 
-/** Sliding session: setiap aplikasi dibuka, kembalikan token baru 90 hari. */
 async function me(userId) {
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw AppError.tokenInvalid(); // akun sudah tidak ada
+  if (!user) throw AppError.tokenInvalid();
   return session(user);
 }
 

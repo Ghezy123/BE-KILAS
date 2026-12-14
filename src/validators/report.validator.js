@@ -1,6 +1,5 @@
 const { z } = require('zod');
 
-// Normalisasi kategori dari label UI atau enum database
 const categorySchema = z.string().transform((val, ctx) => {
   const normalized = val.trim().toLowerCase().replace(/\s+/g, '_');
   if (normalized === 'kondisi_kampus' || normalized === 'kondisikampus') {
@@ -49,7 +48,6 @@ const createReport = z.object({
     .nullable(),
 });
 
-// Edit laporan: hanya teks & kategori. Media tidak dapat diubah setelah laporan dibuat.
 const updateReport = z
   .object({
     category: categorySchema.optional(),
@@ -73,7 +71,7 @@ const updateReport = z
 const getReportsQuery = z
   .object({
     category: z.enum(['kondisi_kampus', 'informasi_penting']).optional(),
-    // Rentang waktu (ISO 8601). Contoh "hari ini" WIB: from=2026-11-19T17:00:00.000Z
+
     from: z.coerce.date({ error: 'Format tanggal "from" tidak valid' }).optional(),
     to: z.coerce.date({ error: 'Format tanggal "to" tidak valid' }).optional(),
     q: z.string().trim().optional(),

@@ -1,16 +1,3 @@
-/**
- * Akun contoh untuk login.
- * Sumber: Flutter lib/screens/profile/data/campus_users_data.dart
- *
- * Penyesuaian dari data dummy Flutter:
- *  - username tanpa "@" dan huruf kecil
- *  - email = <username>@gmail.com (dummy Flutter tidak punya email)
- *  - jurusan tanpa angkatan ("Sistem Informasi '24" -> "Sistem Informasi")
- *  - akun organisasi (@unand_official, Biro Umum, BEM, dll.) belum dimasukkan;
- *    menyusul bersama seed laporan
- *
- * Semua akun memakai password yang sama: SEED_PASSWORD di prisma/seed.js.
- */
 module.exports = [
   {
     username: 'ghezz',

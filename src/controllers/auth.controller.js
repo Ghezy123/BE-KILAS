@@ -13,8 +13,6 @@ async function me(req, res) {
   ok(res, await authService.me(req.userId));
 }
 
-// Server tidak menyimpan sesi: aplikasi cukup menghapus JWT-nya
-// (token FCM dihapus terpisah lewat DELETE /users/me/devices/:fcmToken).
 function logout(req, res) {
   noContent(res);
 }

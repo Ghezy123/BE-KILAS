@@ -8,11 +8,9 @@ const router = Router();
 
 const UUID_REGEX = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-// Foto/video berasal dari Cloudinary. Halaman ini tidak memakai JavaScript sama sekali.
 const PAGE_CSP =
   "default-src 'none'; img-src 'self' https:; media-src 'self' https:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-// Dibaca Android saat aplikasi dipasang, agar tautan /p/<id> langsung membuka KILAS.
 router.get('/.well-known/assetlinks.json', (req, res) => {
   res.json([
     {
@@ -26,7 +24,6 @@ router.get('/.well-known/assetlinks.json', (req, res) => {
   ]);
 });
 
-// GET /p/:id - Halaman publik laporan dari tautan yang dibagikan (FR-A4)
 router.get('/p/:id', async (req, res, next) => {
   res.set('Content-Security-Policy', PAGE_CSP);
   try {

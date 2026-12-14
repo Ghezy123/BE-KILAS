@@ -1,9 +1,5 @@
 const { toPublicUrl } = require('./publicUrl');
 
-/**
- * User milik sendiri (/auth/*, /users/me): termasuk email & pengingat_aktif.
- * Bentuk sesuai KONTEKS_BACKEND §6.4. password_hash tidak pernah ikut.
- */
 function toOwnUser(user) {
   return {
     user_id: user.id,

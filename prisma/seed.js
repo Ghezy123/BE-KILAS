@@ -1,12 +1,3 @@
-/**
- * Seed data contoh.  Jalankan: npm run db:seed
- *
- * Saat ini HANYA akun pengguna (untuk uji login).
- * Laporan, media, upvote, bookmark, notifikasi, dan aktivitas menyusul.
- *
- * Aman dijalankan berulang: akun di-upsert berdasarkan username, jadi
- * user_id tetap sama dan password dikembalikan ke SEED_PASSWORD.
- */
 const bcrypt = require('bcryptjs');
 const prisma = require('../src/lib/prisma');
 const users = require('./seed-data/users');
@@ -19,7 +10,7 @@ async function seedUsers() {
   const passwordHash = await bcrypt.hash(SEED_PASSWORD, BCRYPT_COST);
 
   for (const u of users) {
-    // Pastikan data seed sendiri lolos aturan validasi yang sama dengan API.
+
     if (!USERNAME_REGEX.test(u.username)) throw new Error(`Username seed tidak valid: ${u.username}`);
     if ((u.bio ?? '').length > 300) throw new Error(`Bio ${u.username} lebih dari 300 karakter`);
 

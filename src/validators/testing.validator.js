@@ -1,7 +1,6 @@
 const { z } = require('zod');
 const { TEST_TYPES, MILESTONE_OPTIONS, MAX_DELAY_SECONDS } = require('../services/testNotification.service');
 
-// POST /api/testing/notifications
 const sendTestNotification = z
   .object({
     type: z.enum(TEST_TYPES, { message: 'Jenis notifikasi uji tidak dikenal' }),

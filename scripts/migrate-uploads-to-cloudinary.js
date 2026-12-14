@@ -1,12 +1,3 @@
-/**
- * Pindahkan media laporan lama dari uploads/reports/ ke Cloudinary lalu perbarui DB.
- *
- *   node scripts/migrate-uploads-to-cloudinary.js          (hanya menampilkan)
- *   node scripts/migrate-uploads-to-cloudinary.js --apply  (menjalankan)
- *
- * Memakai DATABASE_URL & CLOUDINARY_URL dari environment / .env.
- * Aman diulang: media yang sudah berupa URL https dilewati. File asli tidak dihapus.
- */
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -34,7 +25,7 @@ async function main() {
       console.log(`- AKAN DIPINDAH ${filename}`);
       continue;
     }
-    // storeReportMedia menghapus file sumber, jadi simpan salinannya lalu kembalikan.
+
     const backup = path.join(os.tmpdir(), filename);
     fs.copyFileSync(source, backup);
     try {

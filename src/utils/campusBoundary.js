@@ -1,11 +1,3 @@
-/**
- * Batas wilayah kampus Universitas Andalas (Limau Manis).
- *
- * SALINAN dari Flutter: lib/widgets/map/campus_boundary.dart (92 titik).
- * Jika batas kampus diubah, ubah di DUA tempat (Dart & file ini).
- * Format titik: [latitude, longitude]. Ring tertutup implisit
- * (titik terakhir tersambung kembali ke titik pertama).
- */
 const CAMPUS_POLYGON = Object.freeze([
   [-0.912901, 100.466341],
   [-0.913461, 100.466265],
@@ -101,10 +93,6 @@ const CAMPUS_POLYGON = Object.freeze([
   [-0.912350, 100.466273],
 ]);
 
-/**
- * True jika titik berada di dalam polygon kampus.
- * Algoritma ray casting (even-odd), identik dengan CampusBoundary.contains di Flutter.
- */
 function isInsideCampus(latitude, longitude) {
   const x = Number(longitude);
   const y = Number(latitude);

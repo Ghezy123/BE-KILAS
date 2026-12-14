@@ -1,15 +1,5 @@
 const AppError = require('../utils/AppError');
 
-/**
- * Validasi request dengan zod.
- *
- *   router.post('/register', validate({ body: registerSchema }), controller.register);
- *   router.get('/reports', validate({ query: listSchema }), controller.list);
- *
- * Hasil yang sudah dibersihkan/di-transform ada di req.validated.{body,query,params}.
- * req.body juga diganti dengan hasil validasi. req.query & req.params TIDAK diganti
- * karena di Express 5 req.query hanya getter (tidak bisa di-assign).
- */
 function validate(schemas) {
   return (req, res, next) => {
     const validated = {};

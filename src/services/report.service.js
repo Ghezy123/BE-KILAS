@@ -6,13 +6,10 @@ const { escapeLike } = require('../utils/searchTerm');
 const { sendPushToUser } = require('./push.service');
 const { storeReportMedia, removeReportMedia, discardUploads } = require('./storage.service');
 
-// Milestone upvote yang memicu notifikasi (FR-A8 & Flutter isUpvoteMilestone):
-// 25, 50, 100, lalu setiap kelipatan 100 (200, 300, ...).
 function isMilestone(count) {
   return count === 25 || count === 50 || (count >= 100 && count % 100 === 0);
 }
 
-/** Teks notifikasi milestone upvote (Pusat Notifikasi & push FCM). */
 function buildMilestoneMessage(reportTitle, count) {
   return {
     title: `Laporanmu tembus ${count} upvote!`,
@@ -20,7 +17,6 @@ function buildMilestoneMessage(reportTitle, count) {
   };
 }
 
-// Validasi berkas media (maksimal 5, maksimal 1 video, foto <= 5MB, video <= 25MB)
 function validateMediaFiles(files) {
   if (!files || files.length === 0) {
     throw AppError.mediaInvalid('Lampirkan minimal satu foto atau video sebagai bukti laporan');
@@ -45,19 +41,15 @@ function validateMediaFiles(files) {
   }
 }
 
-/**
- * FR-A1: Membuat laporan baru dengan koordinat dalam kampus UNAND dan media valid.
- */
 async function createReport(userId, data, files = []) {
-  // 1. Validasi Geofencing Kampus UNAND
+
   const inside = isInsideCampus(data.latitude, data.longitude);
   if (!inside) {
-    // Bersihkan file yang sempat terupload jika lokasi ditolak
+
     await discardUploads(files);
     throw AppError.outsideCampus('Lokasi laporan berada di luar batas wilayah kampus UNAND');
   }
 
-  // 2. Validasi Media
   try {
     validateMediaFiles(files);
   } catch (err) {
@@ -65,10 +57,8 @@ async function createReport(userId, data, files = []) {
     throw err;
   }
 
-  // 3. Simpan file secara permanen (Cloudinary, atau folder uploads/ saat lokal)
   const mediaUrls = await storeReportMedia(files);
 
-  // 4. Simpan ke database via transaksi
   const created = await prisma.$transaction(async (tx) => {
     const report = await tx.report.create({
       data: {
@@ -93,7 +83,6 @@ async function createReport(userId, data, files = []) {
       data: mediaRecords,
     });
 
-    // Catat log aktivitas (FR-24 / FR-C6)
     await tx.activityLog.create({
       data: {
         userId,
@@ -113,7 +102,7 @@ async function createReport(userId, data, files = []) {
       },
     });
   }).catch(async (err) => {
-    // Laporan batal tersimpan: jangan tinggalkan file tanpa pemilik.
+
     await Promise.all(mediaUrls.map(removeReportMedia));
     throw err;
   });
@@ -121,13 +110,6 @@ async function createReport(userId, data, files = []) {
   return toReportResponse(created, userId);
 }
 
-/**
- * FR-A2: Mengubah laporan sendiri (maksimal 24 jam setelah dibuat).
- *
- * Hanya judul, keterangan, dan kategori. Media TIDAK dapat diubah: foto/video
- * adalah bukti laporan (mencegah media ditukar setelah mendapat upvote).
- * Untuk mengganti media, pengguna menghapus laporan lalu membuat ulang.
- */
 async function updateReport(userId, reportId, data) {
   const existing = await prisma.report.findUnique({
     where: { id: reportId },
@@ -138,12 +120,10 @@ async function updateReport(userId, reportId, data) {
     throw AppError.notFound('Laporan tidak ditemukan');
   }
 
-  // Cek kepemilikan
   if (existing.userId !== userId) {
     throw AppError.forbidden('Kamu hanya bisa mengubah laporan milikmu sendiri');
   }
 
-  // Cek jendela waktu 24 jam
   const diffHours = (Date.now() - new Date(existing.createdAt).getTime()) / (1000 * 60 * 60);
   if (diffHours > 24) {
     throw AppError.editWindowExpired(
@@ -168,7 +148,6 @@ async function updateReport(userId, reportId, data) {
       },
     });
 
-    // Catat log aktivitas (FR-24)
     await tx.activityLog.create({
       data: {
         userId,
@@ -184,9 +163,6 @@ async function updateReport(userId, reportId, data) {
   return toReportResponse(updated, userId);
 }
 
-/**
- * FR-A3: Menghapus laporan sendiri secara permanen.
- */
 async function deleteReport(userId, reportId) {
   const report = await prisma.report.findUnique({
     where: { id: reportId },
@@ -201,9 +177,8 @@ async function deleteReport(userId, reportId) {
     throw AppError.forbidden('Kamu hanya bisa menghapus laporan milikmu sendiri');
   }
 
-  // Transaksi penghapusan
   await prisma.$transaction(async (tx) => {
-    // Catat riwayat aktivitas hapus laporan
+
     await tx.activityLog.create({
       data: {
         userId,
@@ -213,21 +188,16 @@ async function deleteReport(userId, reportId) {
       },
     });
 
-    // Hapus laporan (media, upvotes, bookmarks terhapus secara cascade via prisma)
     await tx.report.delete({
       where: { id: reportId },
     });
   });
 
-  // Hapus semua file media laporan dari penyimpanan
   await Promise.all((report.media || []).map((m) => removeReportMedia(m.mediaUrl)));
 
   return { message: 'Laporan berhasil dihapus' };
 }
 
-/**
- * FR-A4: Mengambil detail laporan lengkap (untuk dilihat, diedit, atau dibagikan).
- */
 async function getReportById(reportId, currentUserId = null) {
   const report = await prisma.report.findUnique({
     where: { id: reportId },
@@ -246,9 +216,6 @@ async function getReportById(reportId, currentUserId = null) {
   return toReportResponse(report, currentUserId);
 }
 
-/**
- * Mengambil daftar feed laporan (dengan paginasi, pencarian, dan filter).
- */
 async function getReports(query, currentUserId = null) {
   const { category, q, sort = 'terbaru', page = 1, limit = 10, user_id, username, bookmarked, from, to } = query;
 
@@ -262,7 +229,6 @@ async function getReports(query, currentUserId = null) {
     where.userId = user_id;
   }
 
-  // Filter rentang waktu (hari ini / 7 hari / bulan ini)
   if (from || to) {
     where.createdAt = {};
     if (from) where.createdAt.gte = from;
@@ -278,7 +244,7 @@ async function getReports(query, currentUserId = null) {
   }
 
   if (q && q.trim()) {
-    // FR-B3: kata kunci dicari apa adanya ("%" dan "_" bukan wildcard).
+
     const term = escapeLike(q.trim());
     where.OR = [
       { title: { contains: term } },
@@ -315,7 +281,6 @@ async function getReports(query, currentUserId = null) {
   return { items, page, limit, total, has_more: hasMore };
 }
 
-/** Seluruh titik peta; tidak mengambil media atau data privat pengguna. */
 async function getMapReports({ category } = {}) {
   const rows = await prisma.report.findMany({
     where: category ? { category } : {},
@@ -331,9 +296,6 @@ async function getMapReports({ category } = {}) {
   }));
 }
 
-/**
- * FR-A5 & FR-A8: Toggle Upvote (Memberi / Menarik Upvote + Notifikasi Milestone).
- */
 async function toggleUpvote(userId, reportId) {
   const report = await prisma.report.findUnique({
     where: { id: reportId },
@@ -354,7 +316,7 @@ async function toggleUpvote(userId, reportId) {
   let newCount = report.upvoteCount;
 
   if (existingVote) {
-    // Tarik upvote
+
     await prisma.$transaction([
       prisma.upvote.delete({
         where: { userId_reportId: { userId, reportId } },
@@ -371,7 +333,7 @@ async function toggleUpvote(userId, reportId) {
     isUpvoted = false;
     newCount = Math.max(0, report.upvoteCount - 1);
   } else {
-    // Beri upvote & catat log aktivitas (FR-C5)
+
     const [, updatedReport] = await prisma.$transaction([
       prisma.upvote.create({
         data: { userId, reportId },
@@ -393,8 +355,6 @@ async function toggleUpvote(userId, reportId) {
     isUpvoted = true;
     newCount = updatedReport.upvoteCount;
 
-    // FR-A8: Notifikasi Milestone Upvote (25, 50, 100, lalu kelipatan 100).
-    // Hanya dikirim jika pelapor adalah orang lain (bukan upvote diri sendiri).
     if (isMilestone(newCount) && report.userId !== userId) {
       await notifyUpvoteMilestone(report, newCount);
     }
@@ -406,12 +366,6 @@ async function toggleUpvote(userId, reportId) {
   };
 }
 
-/**
- * FR-A8: menyimpan notifikasi milestone ke Pusat Notifikasi lalu mengirim push
- * FCM ke perangkat pelapor. `dedupeKey` menjamin satu notifikasi per laporan
- * per milestone; bila sudah ada (P2002, mis. upvote ditarik lalu diberi lagi),
- * push tidak dikirim ulang. Kegagalan di sini tidak menggagalkan upvote.
- */
 async function notifyUpvoteMilestone(report, count) {
   const { title, body } = buildMilestoneMessage(report.title, count);
   try {
@@ -432,8 +386,6 @@ async function notifyUpvoteMilestone(report, count) {
     return;
   }
 
-  // Tidak ditunggu agar respons upvote tidak tertahan oleh FCM;
-  // sendPushToUser sudah menangani error-nya sendiri (tidak melempar).
   void sendPushToUser(report.userId, {
     title,
     body,
@@ -441,9 +393,6 @@ async function notifyUpvoteMilestone(report, count) {
   });
 }
 
-/**
- * FR-A6: Toggle Bookmark (Menyimpan / Menghapus dari Koleksi Bookmark).
- */
 async function toggleBookmark(userId, reportId) {
   const report = await prisma.report.findUnique({
     where: { id: reportId },
@@ -486,9 +435,6 @@ async function toggleBookmark(userId, reportId) {
   return { is_bookmarked: isBookmarked };
 }
 
-/**
- * FR-A7: Mengambil koleksi bookmark pengguna (untuk ditampilkan dalam grid di profil).
- */
 async function getUserBookmarks(userId, page = 1, limit = 20) {
   const skip = (page - 1) * limit;
 

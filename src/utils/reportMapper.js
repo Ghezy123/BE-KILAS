@@ -22,12 +22,6 @@ function formatRelativeTime(date) {
   return new Date(date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
 
-/**
- * Memetakan record Report dari Prisma ke bentuk JSON respons yang konsisten dengan Flutter.
- *
- * @param {object} report - Objek report dari Prisma (termasuk relasi `user` & `media`)
- * @param {string|null} currentUserId - ID user yang sedang login (untuk status upvote/bookmark)
- */
 function toReportResponse(report, currentUserId = null) {
   const isUpvoted = currentUserId && Array.isArray(report.upvotes)
     ? report.upvotes.some((u) => u.userId === currentUserId)

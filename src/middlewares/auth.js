@@ -1,10 +1,6 @@
 const AppError = require('../utils/AppError');
 const { verifyToken } = require('../utils/jwt');
 
-/**
- * Wajib login. Membaca header `Authorization: Bearer <token>`
- * dan mengisi req.userId. Pakai di semua endpoint bertanda 🔒.
- */
 function requireAuth(req, res, next) {
   const header = req.get('authorization') ?? '';
   const [scheme, token] = header.split(' ');
@@ -21,11 +17,6 @@ function requireAuth(req, res, next) {
   next();
 }
 
-/**
- * Autentikasi opsional. Jika token ada dan valid, req.userId terisi.
- * Jika tidak ada atau tidak valid, req.userId bernilai null dan request tetap lanjut.
- * Cocok untuk feed publik di mana status upvote/bookmark user aktif disesuaikan jika login.
- */
 function optionalAuth(req, res, next) {
   const header = req.get('authorization') ?? '';
   const [scheme, token] = header.split(' ');
@@ -43,4 +34,3 @@ function optionalAuth(req, res, next) {
 }
 
 module.exports = { requireAuth, optionalAuth };
-

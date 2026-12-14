@@ -5,18 +5,6 @@ const { sendPushToUser, isPushEnabled } = require('./push.service');
 const { REMINDER_TITLE, REMINDER_BODY } = require('../jobs/dailyReminder.job');
 const { buildMilestoneMessage } = require('./report.service');
 
-/**
- * Menu Testing > Uji Notifikasi.
- *
- * Mengirim notifikasi push FCM ke akun yang sedang login TANPA menunggu
- * syaratnya terpenuhi (jam 16:00 WIB / jumlah upvote), untuk demo dan
- * pengembangan. Jalurnya sama dengan notifikasi asli: tersimpan di Pusat
- * Notifikasi lalu dikirim lewat FCM, dengan teks dan payload `data` yang sama,
- * sehingga tampilan pop-up dan navigasi saat ditekan identik.
- *
- * Hanya aktif bila `ENABLE_TEST_NOTIFICATIONS=true` di .env.
- */
-
 const TEST_TYPES = ['pengingat_harian', 'upvote_milestone'];
 const MILESTONE_OPTIONS = [25, 50, 100];
 const MAX_DELAY_SECONDS = 60;
@@ -30,7 +18,6 @@ function ensureEnabled() {
   }
 }
 
-/** Status menu testing + daftar laporan milik pengguna (pilihan uji milestone). */
 async function getTestingStatus(userId) {
   if (!env.ENABLE_TEST_NOTIFICATIONS) {
     return { enabled: false, push_enabled: false, device_count: 0, milestones: MILESTONE_OPTIONS, reports: [] };
@@ -55,7 +42,6 @@ async function getTestingStatus(userId) {
   };
 }
 
-/** Menyusun isi notifikasi uji; memastikan laporan milestone milik pengguna. */
 async function buildTestNotification(userId, { type, reportId, milestone }) {
   if (type === 'pengingat_harian') {
     return {
@@ -80,17 +66,12 @@ async function buildTestNotification(userId, { type, reportId, milestone }) {
   };
 }
 
-/** Menyimpan notifikasi ke Pusat Notifikasi lalu mengirim push FCM. */
 async function deliver(userId, { notification, data }) {
-  // Tanpa dedupeKey: notifikasi uji boleh dikirim berulang kali.
+
   await prisma.notification.create({ data: { userId, ...notification } });
   return sendPushToUser(userId, { title: notification.title, body: notification.body, data });
 }
 
-/**
- * Mengirim notifikasi uji ke akun sendiri, langsung atau setelah jeda
- * `delaySeconds` (agar aplikasi sempat ditutup / dipindah ke background).
- */
 async function sendTestNotification(userId, { type, reportId, milestone, delaySeconds = 0 }) {
   ensureEnabled();
   const payload = await buildTestNotification(userId, { type, reportId, milestone });

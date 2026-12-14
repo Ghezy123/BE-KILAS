@@ -1,10 +1,3 @@
-/**
- * Error yang sengaja dilempar dari service/controller.
- * errorHandler mengubahnya menjadi respons { success: false, error: {...} }.
- *
- * message tampil langsung di snackbar aplikasi, jadi tulis dalam
- * Bahasa Indonesia yang ramah pengguna.
- */
 class AppError extends Error {
   constructor(status, code, message, details = null) {
     super(message);

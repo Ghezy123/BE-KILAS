@@ -4,22 +4,12 @@ const env = require('../config/env');
 const AppError = require('../utils/AppError');
 const { REPORTS_DIR, AVATARS_DIR } = require('../middlewares/upload');
 
-/**
- * Penyimpanan media laporan dan foto profil.
- *
- * - CLOUDINARY_URL terisi  -> file dipindah ke Cloudinary, DB menyimpan URL https penuh.
- * - CLOUDINARY_URL kosong  -> file tetap di folder uploads/ (pengembangan lokal).
- *
- * Multer selalu menulis ke folder uploads/ dulu. Di server gratis (mis. Render)
- * folder itu hilang saat restart, karena itu file dipindah ke Cloudinary.
- */
 const REPORTS = { dir: REPORTS_DIR, prefix: 'reports', cloudFolder: 'kilas/reports' };
 const AVATARS = { dir: AVATARS_DIR, prefix: 'avatars', cloudFolder: 'kilas/avatars' };
 const UPLOAD_TIMEOUT_MS = 60 * 1000;
 
 let client;
 
-/** Klien Cloudinary, atau null jika tidak dikonfigurasi. */
 function getCloudinary() {
   if (!env.CLOUDINARY_URL) return null;
   if (!client) {
@@ -40,7 +30,6 @@ function isVideo(file) {
   return file.mimetype.toLowerCase().startsWith('video/');
 }
 
-/** Hapus file dari folder uploads/ milik `target`. Aman jika file sudah tidak ada. */
 async function removeLocalFile(target, filename) {
   if (!filename) return;
   await fs.unlink(path.join(target.dir, path.basename(filename))).catch(() => {});
@@ -50,7 +39,6 @@ async function discard(target, files) {
   await Promise.all((files || []).map((f) => removeLocalFile(target, f.filename)));
 }
 
-/** Ambil jenis & public_id dari URL Cloudinary milik aplikasi ini, atau null. */
 function parseCloudinaryUrl(mediaUrl, cloudName, folder = REPORTS.cloudFolder) {
   const match = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/(image|video)\/upload\/(?:v\d+\/)?(.+)\.\w+$/i.exec(
     mediaUrl ?? '',
@@ -69,11 +57,6 @@ async function uploadToCloudinary(cloudinary, target, file) {
   return result.secure_url;
 }
 
-/**
- * Simpan semua file secara permanen. Mengembalikan nilai untuk kolom URL di
- * DB dengan urutan sama seperti `files`. Jika satu saja gagal, yang
- * sudah terunggah dihapus lagi agar tidak ada file yatim.
- */
 async function store(target, files) {
   const cloudinary = getCloudinary();
   if (!cloudinary) return files.map((f) => `${target.prefix}/${f.filename}`);
@@ -92,7 +75,6 @@ async function store(target, files) {
   return urls;
 }
 
-/** Hapus satu file dari tempat penyimpanannya. Tidak pernah melempar error. */
 async function remove(target, mediaUrl) {
   if (!mediaUrl) return;
   if (!/^https?:\/\//i.test(mediaUrl)) {
@@ -102,7 +84,7 @@ async function remove(target, mediaUrl) {
 
   const cloudinary = getCloudinary();
   const asset = cloudinary && parseCloudinaryUrl(mediaUrl, cloudinary.config().cloud_name, target.cloudFolder);
-  if (!asset) return; // URL luar (mis. data seed): bukan milik kita
+  if (!asset) return;
   try {
     await cloudinary.uploader.destroy(asset.publicId, {
       resource_type: asset.resourceType,
@@ -116,7 +98,7 @@ async function remove(target, mediaUrl) {
 module.exports = {
   storeReportMedia: (files) => store(REPORTS, files),
   removeReportMedia: (mediaUrl) => remove(REPORTS, mediaUrl),
-  /** Bersihkan file sementara milik request yang ditolak. */
+
   discardUploads: (files) => discard(REPORTS, files),
 
   storeAvatar: async (file) => (await store(AVATARS, [file]))[0],

@@ -2,7 +2,6 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
-// Test logika API tanpa mengubah database atau membaca kredensial lokal.
 function stub(name, exports) {
   const id = require.resolve(name);
   require.cache[id] = { id, filename: id, loaded: true, exports };

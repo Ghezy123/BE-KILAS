@@ -1,7 +1,6 @@
 const { ok } = require('../utils/apiResponse');
 const testNotificationService = require('../services/testNotification.service');
 
-/** GET /api/testing/notifications — status menu testing & laporan milik pengguna. */
 async function getNotificationTestStatus(req, res, next) {
   try {
     return ok(res, await testNotificationService.getTestingStatus(req.userId));
@@ -10,7 +9,6 @@ async function getNotificationTestStatus(req, res, next) {
   }
 }
 
-/** POST /api/testing/notifications — kirim notifikasi uji ke akun sendiri. */
 async function sendTestNotification(req, res, next) {
   try {
     const { type, report_id: reportId, milestone, delay_seconds: delaySeconds } = req.validated.body;

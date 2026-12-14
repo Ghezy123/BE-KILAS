@@ -10,11 +10,6 @@ const MONTH_LABELS = [
 
 const PERIODS = ['minggu', 'bulan', 'semua'];
 
-/**
- * FR-17 & FR-B6: statistik kontribusi pribadi [userId] untuk satu periode,
- * sekaligus daftar laporan terbitannya yang konsisten dengan Profil Publik.
- * Periode yang tidak dikenal dianggap 'semua'.
- */
 async function getUserStats(userId, requestedPeriod) {
   const rawPeriod = typeof requestedPeriod === 'string' ? requestedPeriod.trim().toLowerCase() : 'semua';
   const period = PERIODS.includes(rawPeriod) ? rawPeriod : 'semua';
@@ -47,22 +42,18 @@ async function getUserStats(userId, requestedPeriod) {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
 
-  // Total keseluruhan (100% identik dengan report_count & total_upvotes di Profil Publik)
   const allTimeReports = allMyReports.length;
   const allTimeUpvotes = allMyReports.reduce((sum, r) => sum + (r.upvoteCount || 0), 0);
   const reportsThisMonth = allMyReports.filter(
     (r) => r.createdAt >= monthStartUtc && r.createdAt < monthEndUtc
   ).length;
 
-  // Filter laporan berdasarkan periode yang dipilih
   const filteredReports = allMyReports.filter((r) => {
     if (period === 'minggu') return r.createdAt >= weekStartUtc && r.createdAt < weekEndUtc;
     if (period === 'bulan') return r.createdAt >= monthStartUtc && r.createdAt < monthEndUtc;
     return true;
   });
 
-  // Kumpulkan event upvote berdasarkan waktu upvote diterima (upvotes.created_at)
-  // dengan fallback ke createdAt laporan apabila ada selisih dari data seed.
   const dailyUpvotes = new Map();
   const addDailyUpvote = (date, count = 1) => {
     if (count <= 0) return;
@@ -81,7 +72,6 @@ async function getUserStats(userId, requestedPeriod) {
     }
   }
 
-  // Susun seri grafik tren sesuai periode
   let trendUnit = 'Bulan';
   let trendLabels = [];
   let trendValues = [];

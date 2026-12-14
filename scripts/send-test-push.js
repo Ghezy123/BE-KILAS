@@ -1,14 +1,3 @@
-/**
- * Skrip uji push FCM (setara "Send test message" pada Firebase console, Modul 3 bagian 3.9).
- *
- * Pemakaian (dari folder Back End):
- *   node scripts/send-test-push.js --token <FID>        kirim langsung ke satu perangkat
- *   node scripts/send-test-push.js --user <username>    kirim ke semua perangkat milik user
- *   node scripts/send-test-push.js --list               tampilkan perangkat terdaftar
- *
- * Opsi tambahan: --type <type> --reportId <id> --title "..." --body "..."
- * Default type: pengingat_harian.
- */
 const prisma = require('../src/lib/prisma');
 const { getMessaging, sendPushToUser, buildMessage } = require('../src/services/push.service');
 

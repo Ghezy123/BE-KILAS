@@ -6,11 +6,6 @@ const userService = require('../services/user.service');
 const statsService = require('../services/stats.service');
 const { storeAvatar, removeAvatar, discardAvatar } = require('../services/storage.service');
 
-/**
- * GET /api/users/search?q=
- * Mencari pengguna berdasarkan username, nama, atau jurusan (maks. 20 hasil).
- * Jika query kosong, mengembalikan list kosong (awal pencarian kosong).
- */
 async function searchUsers(req, res, next) {
   try {
     return ok(res, await userService.searchUsers(req.query.q));
@@ -19,10 +14,6 @@ async function searchUsers(req, res, next) {
   }
 }
 
-/**
- * GET /api/users/:username
- * Mengembalikan profil publik pengguna berdasarkan username (untuk QR Profile & Profil Publik).
- */
 async function getUserByUsername(req, res, next) {
   try {
     const username = userService.stripAt(req.params.username || '').toLowerCase();
@@ -81,10 +72,6 @@ function parseActivityDateBound(raw, isEnd) {
   return parsed;
 }
 
-/**
- * GET /api/users/me/activities?type=...&startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
- * Mengambil riwayat aktivitas pribadi user saat ini (FR-C5).
- */
 async function getMyActivities(req, res, next) {
   try {
     const where = { userId: req.userId };
@@ -166,10 +153,6 @@ async function getMyActivities(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/users/me/activities/:id
- * Menghapus satu entri riwayat aktivitas milik user yang sedang login (FR-C5).
- */
 async function deleteMyActivity(req, res, next) {
   try {
     const { id } = req.params;
@@ -186,10 +169,6 @@ async function deleteMyActivity(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/users/me/activities
- * Menghapus seluruh riwayat aktivitas milik user yang sedang login (FR-C5).
- */
 async function clearMyActivities(req, res, next) {
   try {
     await prisma.activityLog.deleteMany({
@@ -201,10 +180,6 @@ async function clearMyActivities(req, res, next) {
   }
 }
 
-/**
- * PATCH /api/users/me/preferences
- * Memperbarui preferensi pengingat harian user (FR-C1).
- */
 async function updateMyPreferences(req, res, next) {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -227,10 +202,6 @@ async function updateMyPreferences(req, res, next) {
   }
 }
 
-/**
- * POST /api/users/me/devices
- * Mendaftarkan atau memperbarui token perangkat FCM milik user yang sedang login.
- */
 async function registerDeviceToken(req, res, next) {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -259,10 +230,6 @@ async function registerDeviceToken(req, res, next) {
   }
 }
 
-/**
- * DELETE /api/users/me/devices/:fcmToken
- * Menghapus token perangkat FCM milik user saat logout.
- */
 async function unregisterDeviceToken(req, res, next) {
   try {
     const fcmToken = (req.params.fcmToken || '').trim();
@@ -283,11 +250,6 @@ async function unregisterDeviceToken(req, res, next) {
   }
 }
 
-/**
- * GET /api/users/me/stats?period=minggu|bulan|semua
- * Mengembalikan statistik kontribusi pribadi pengguna yang sedang login (FR-17 & FR-B6),
- * sekaligus daftar laporan terbitan milik pengguna tersebut yang konsisten dengan Profil Publik.
- */
 async function getMyStats(req, res, next) {
   try {
     return ok(res, await statsService.getUserStats(req.userId, req.query.period));
@@ -296,11 +258,6 @@ async function getMyStats(req, res, next) {
   }
 }
 
-/**
- * PATCH/PUT /api/users/me
- * Memperbarui data profil pengguna yang sedang login (nama, username, bio,
- * fakultas, jurusan, dan/atau foto_profil via multipart).
- */
 async function updateMyProfile(req, res, next) {
   const uploadedFile = req.file;
   let newAvatarPath = null;
@@ -387,12 +344,11 @@ async function updateMyProfile(req, res, next) {
       data: updateData,
     });
 
-    // Hapus file avatar lama jika user mengunggah avatar baru
     if (newAvatarPath) await removeAvatar(oldAvatarPath);
 
     return ok(res, toOwnUser(updated));
   } catch (error) {
-    // Profil batal tersimpan: jangan tinggalkan file tanpa pemilik.
+
     await discardAvatar(uploadedFile);
     await removeAvatar(newAvatarPath);
     next(error);
@@ -411,4 +367,3 @@ module.exports = {
   getMyStats,
   updateMyProfile,
 };
-

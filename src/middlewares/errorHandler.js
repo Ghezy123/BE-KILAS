@@ -2,12 +2,10 @@ const { Prisma } = require('@prisma/client');
 const AppError = require('../utils/AppError');
 const env = require('../config/env');
 
-/** Dipasang setelah semua route: endpoint yang tidak ada -> 404. */
 function notFoundHandler(req, res, next) {
   next(AppError.notFound(`Endpoint ${req.method} ${req.originalUrl} tidak ditemukan`));
 }
 
-/** Pesan 409 berdasarkan kolom unik yang bentrok (Prisma P2002). */
 function duplicateMessage(target) {
   const t = String(Array.isArray(target) ? target.join(',') : target ?? '');
   if (t.includes('email')) return 'Email sudah terdaftar';
@@ -15,7 +13,6 @@ function duplicateMessage(target) {
   return 'Data sudah terdaftar';
 }
 
-/** Ubah error dari library (Prisma, multer, body-parser) menjadi AppError. */
 function normalize(err) {
   if (err instanceof AppError) return err;
 
@@ -24,7 +21,6 @@ function normalize(err) {
     if (err.code === 'P2025') return AppError.notFound();
   }
 
-  // multer (dipasang di Langkah K). Dicek lewat nama agar tidak perlu require multer di sini.
   if (err.name === 'MulterError') {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return new AppError(413, 'MEDIA_TOO_LARGE', 'Ukuran file melebihi batas');
@@ -32,7 +28,6 @@ function normalize(err) {
     return AppError.mediaInvalid('Media tidak valid');
   }
 
-  // express.json(): body bukan JSON valid / terlalu besar
   if (err.type === 'entity.parse.failed') {
     return AppError.validation(null, 'Format data (JSON) tidak valid');
   }
@@ -43,13 +38,11 @@ function normalize(err) {
   return null;
 }
 
-// Express mengenali error handler dari 4 parameter, jadi `next` wajib ada.
-// eslint-disable-next-line no-unused-vars
 function errorHandler(err, req, res, next) {
   const appError = normalize(err);
 
   if (!appError) {
-    // Error tak terduga: detail hanya di log, pesan ke klien generik.
+
     console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
     return res.status(500).json({
       success: false,

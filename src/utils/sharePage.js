@@ -12,7 +12,6 @@ function truncate(text, max) {
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
 }
 
-/** Gambar untuk pratinjau tautan. Video Cloudinary: bingkai pertamanya (.jpg). */
 function previewImage(report) {
   const image = report.media.find((m) => m.type === 'image');
   if (image) return image.url;
@@ -52,7 +51,6 @@ body{background:#0b1120;color:#e2e8f0}.brand{color:#93c5fd}.card{background:#1e2
 </html>`;
 }
 
-/** Halaman publik satu laporan; `report` berbentuk hasil toReportResponse. */
 function renderReportPage(report, pageUrl) {
   const location = report.location_name || 'Kampus UNAND';
   const image = previewImage(report);

@@ -3,15 +3,11 @@ const env = require('../config/env');
 const { sendPushToUser } = require('../services/push.service');
 const { WIB_OFFSET_MS, toWibParts } = require('../utils/wib');
 
-const CHECK_INTERVAL_MS = 15 * 60 * 1000; // cek tiap 15 menit
-const STARTUP_CHECK_DELAY_MS = 5 * 1000; // cek awal setelah server siap
+const CHECK_INTERVAL_MS = 15 * 60 * 1000;
+const STARTUP_CHECK_DELAY_MS = 5 * 1000;
 const DEFAULT_REMINDER_HOUR = 16;
 const DEFAULT_REMINDER_MINUTE = 0;
 
-/**
- * Mengambil jadwal (jam & menit WIB) dari `REMINDER_CRON` (format "m h * * *").
- * Jika format non-standar atau kosong, fallback aman ke 16:00 WIB.
- */
 function parseReminderSchedule(cronExpr = env.REMINDER_CRON) {
   if (typeof cronExpr !== 'string') {
     return { hour: DEFAULT_REMINDER_HOUR, minute: DEFAULT_REMINDER_MINUTE };
@@ -47,19 +43,6 @@ const REMINDER_BODY =
   'Kamu belum lapor apa-apa hari ini. Nemu fasilitas rusak atau info penting di sekitar UNAND? ' +
   'Ayo Jepret & bagikan di KILAS!';
 
-/**
- * FR-B7 / FR-18: Pengingat harian "Belum melapor hari ini".
- *
- * Untuk pengguna dengan `pengingatAktif = true` yang belum melapor hari ini:
- * 1. menyimpan notifikasi ke Pusat Notifikasi (maks. 1 per pengguna per hari
- *    lewat `dedupeKey`), lalu
- * 2. mengirim push FCM ke perangkatnya, HANYA saat notifikasi baru dibuat.
- *
- * Job berjalan tiap 15 menit, jadi notifikasi yang sudah ada hari itu
- * dilewati agar push tidak terkirim berulang (NFR-10).
- *
- * @returns {Promise<number>} jumlah notifikasi pengingat yang baru dibuat.
- */
 async function runDailyReminderCheck(now = new Date()) {
   const { hour, minute, dateKey, dayStartUtc, dayEndUtc } = getWibDateInfo(now);
   const target = parseReminderSchedule();
@@ -96,7 +79,7 @@ async function runDailyReminderCheck(now = new Date()) {
         },
       });
     } catch (err) {
-      // P2002: pengingat hari ini sudah pernah dibuat -> lewati tanpa push.
+
       if (err.code !== 'P2002') {
         console.error('[DailyReminder] Gagal membuat notifikasi:', err.message);
       }
@@ -104,7 +87,7 @@ async function runDailyReminderCheck(now = new Date()) {
     }
 
     createdCount += 1;
-    // Kegagalan push sudah ditangani di dalam sendPushToUser (tidak melempar).
+
     await sendPushToUser(user.id, {
       title: REMINDER_TITLE,
       body: REMINDER_BODY,
@@ -123,14 +106,11 @@ function startDailyReminderJob() {
     });
   };
 
-  // Cek singkat saat startup agar pengingat tidak telat 15 menit bila server
-  // mulai sesudah jadwal pengingat hari itu.
   const startupTimer = setTimeout(runSafely, STARTUP_CHECK_DELAY_MS);
   if (typeof startupTimer.unref === 'function') {
     startupTimer.unref();
   }
 
-  // Jalankan pengecekan ringan secara berkala; dedupeKey menjamin 1x per user per hari.
   const timer = setInterval(runSafely, CHECK_INTERVAL_MS);
 
   if (typeof timer.unref === 'function') {
@@ -147,4 +127,3 @@ module.exports = {
   getWibDateInfo,
   parseReminderSchedule,
 };
-
